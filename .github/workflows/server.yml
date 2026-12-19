@@ -37,7 +37,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -56,7 +56,19 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: public
+      # 방금 올린 파일을 GitHub 가 바로 못 찾을 때가 있어서(No artifacts named "github-pages"),
+      # 잠깐 기다렸다가 올리고, 그래도 실패하면 한 번 더 시도한다.
+      - name: 올린 파일이 준비될 때까지 잠깐 기다리기
+        run: sleep 15
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: 실패하면 30초 더 기다리기
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy_retry
+        name: 한 번 더 올리기
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
   # 다음 실행 예약: 실패해도(always) 사슬이 이어지게
